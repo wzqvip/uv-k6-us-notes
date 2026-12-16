@@ -1,0 +1,12 @@
+{
+  "model": "UV-K6",
+  "hardware_batch": "2025.11",
+  "ic_id": "30518-UVK5",
+  "fcc_id": "XBPUV-K5",
+  "serial_number": "QK6025081109294",
+  "firmware": "3.00.22",
+  "source": "机身铭牌（序列号等）+ 串口握手（固件版本）",
+  "calibration_file": "calibration_1E00_2000.bin",
+  "full_image_file": "eeprom_full_0000_2000.bin",
+  "note": "校准数据只适用于这台序列号的机器，不要写到别的机器上。"
+}
