@@ -13,6 +13,7 @@
 | 写频线 | Prolific PL2303 (USB VID 067B / PID 2303) → `COM60` |
 | 波特率 | 38400 |
 | 电台固件 | `3.00.22`（原厂） |
+| 引导程序 (bootloader) | `3.00.02`（`tools/uvk_backup.py bootinfo` 只听不发读出） |
 | 可读地址空间 | 8 KiB（0x0000–0x1FFF），更高地址是镜像：0x2000 = 0x0000，0xFF80 = 0x1F80 |
 | 两次读取一致 | 是 |
 
@@ -44,6 +45,9 @@ python -m venv .venv
 
 # 探测地址空间
 .\.venv\Scripts\python tools\uvk_backup.py --port COM60 probe
+
+# 读引导程序版本：先按住 PTT 开机进刷机模式（只监听，不发送）
+.\.venv\Scripts\python tools\uvk_backup.py --port COM60 bootinfo
 
 # 完整备份（读两遍并比对）
 .\.venv\Scripts\python tools\uvk_backup.py --port COM60 dump

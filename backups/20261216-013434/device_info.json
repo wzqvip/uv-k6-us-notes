@@ -5,6 +5,8 @@
   "fcc_id": "XBPUV-K5",
   "serial_number": "QK6025081109294",
   "firmware": "3.00.22",
+  "bootloader_version": "3.00.02",
+  "bootloader_device_info_0x0518": "01 02 03 02 0c 53 4a 33 4d 43 ff 14 78 00 3b 00 33 2e 30 30 2e 30 32 00 34 0a 00 00 00 00 00 20",
   "source": "机身铭牌（序列号等）+ 串口握手（固件版本）",
   "calibration_file": "calibration_1E00_2000.bin",
   "full_image_file": "eeprom_full_0000_2000.bin",

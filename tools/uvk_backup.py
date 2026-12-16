@@ -152,6 +152,29 @@ def cmd_probe(r: Radio, _a):
             r.ser.reset_input_buffer()
 
 
+def cmd_bootinfo(r: Radio, _a):
+    """Listen only (sends nothing). In bootloader mode (PTT held at power-on) the radio
+    broadcasts 0x0518 frames: 16-byte chip UID + bootloader version string."""
+    print("Listening for bootloader beacons (sends nothing) ...")
+    seen = 0
+    end = time.time() + 8
+    while time.time() < end and seen < 3:
+        try:
+            cmd, body = r.recv()
+        except (TimeoutError, IOError) as e:
+            print("  ", e)
+            continue
+        seen += 1
+        print(f"  cmd=0x{cmd:04X} len={len(body)} raw={body.hex(' ')}")
+        if cmd == 0x0518 and len(body) >= 16:
+            uid = body[:16].hex().upper()
+            ver = body[16:].split(b"\x00")[0].decode("ascii", "replace")
+            print(f"  -> chip UID: {uid}")
+            print(f"  -> bootloader version: {ver}")
+    if not seen:
+        print("No beacon received: radio is probably not in bootloader mode.")
+
+
 def cmd_dump(r: Radio, a):
     fw = r.hello()
     print("Firmware:", fw)
@@ -200,13 +223,14 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("hello")
     sub.add_parser("probe")
+    sub.add_parser("bootinfo")
     d = sub.add_parser("dump")
     d.add_argument("--size", default="0x2000")
     d.add_argument("--out", default="backups")
     a = ap.parse_args()
     r = Radio(a.port, a.baud)
     try:
-        {"hello": cmd_hello, "probe": cmd_probe, "dump": cmd_dump}[a.cmd](r, a)
+        {"hello": cmd_hello, "probe": cmd_probe, "bootinfo": cmd_bootinfo, "dump": cmd_dump}[a.cmd](r, a)
     finally:
         r.close()
 
