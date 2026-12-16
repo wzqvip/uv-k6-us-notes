@@ -1,0 +1,13 @@
+{
+  "firmware": "3.00.22",
+  "port": "COM60",
+  "time": "2026-12-16T01:34:43",
+  "size": 8192,
+  "two_reads_identical": true,
+  "sha256": {
+    "eeprom_full_0000_2000.bin": "b02b628af8180f8f1a988988f699bfadfe2c58fc87d78959457d35000d5b0fae",
+    "channels_0000_0C80.bin": "d05e6ef084a894dd7831673c9919feae1990d319a76fa55fb51ee26c7303af2c",
+    "settings_0C80_1E00.bin": "96d94bb7dd38a96ee51ade274ee5cbd17fca648cab42ae33944d17fdf1ece95f",
+    "calibration_1E00_2000.bin": "9c9e67a21d9b856213b0f97cc14891f2b6fb487707bcc910083ddbe4c6d95e06"
+  }
+}
