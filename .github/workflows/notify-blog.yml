@@ -1,0 +1,32 @@
+name: Notify blog
+
+# README 有改动时，通知博客仓库 wzqvip/wzqvip.github.io 立即重建，
+# 博客构建时会重新拉取本仓库的 README 生成文章。
+#
+# 需要一个 secret：BLOG_DISPATCH_TOKEN
+#   GitHub → Settings → Developer settings → Fine-grained tokens，
+#   Repository access 只选 wzqvip/wzqvip.github.io，权限 Contents: Read and write。
+#   然后放到本仓库 Settings → Secrets and variables → Actions。
+# 没配也没关系：博客每天会自动重建一次兜底。
+
+on:
+  push:
+    branches: [main]
+    paths: [README.md]
+  workflow_dispatch:
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger blog rebuild
+        env:
+          GH_TOKEN: ${{ secrets.BLOG_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::没有配置 BLOG_DISPATCH_TOKEN，跳过；博客会在每日定时构建时同步"
+            exit 0
+          fi
+          gh api repos/wzqvip/wzqvip.github.io/dispatches \
+            -f event_type=external-post-updated \
+            -f 'client_payload[repo]=${{ github.repository }}'
