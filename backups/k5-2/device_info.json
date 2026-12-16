@@ -1,0 +1,15 @@
+{
+  "model": "UV-K5 (2023.10 batch)",
+  "sn": "QK5202301017899",
+  "mods": "EEPROM upgraded to 4 Mbit (512 KiB); losehu multi-boot bootloader (uv-k5-bootloader-custom)",
+  "bootloader_b": "L_BL002",
+  "firmware_running_at_backup": "LOSEHU132H",
+  "firmware_slots": [
+    {"slot": 1, "name": "LOSEHU132H(MD", "eeprom": "0x44000-0x52F7F", "note": "LOSEHU v1.32 H (Chinese, needs 2Mbit+)"},
+    {"slot": 2, "name": "k6V3.00.22.bi", "eeprom": "0x52F80-0x61F3F", "note": "Quansheng stock 3.00.22"},
+    {"slot": 3, "name": "CEC0.3VC.bin",  "eeprom": "0x61F40-0x70EFF", "note": "version string CEC_0.3V"},
+    {"slot": 4, "name": "IJVN3.6.bin",   "eeprom": "0x70F00-0x7FC7F", "note": "IJV MOD"}
+  ],
+  "serial_cable": "Prolific PL2303 -> COM61, 38400",
+  "full_backup": "20261216-160901/eeprom_full_0000_80000.bin (read twice, identical)"
+}

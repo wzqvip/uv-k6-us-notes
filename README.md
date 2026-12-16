@@ -15,9 +15,10 @@
 | `tools/uvk_flash.py` | 刷固件（F4HWN 网页刷机代码的 Python 移植，默认只检查） |
 | `tools/chirp_program.py` | 用 CHIRP 核心库 + F4HWN 驱动写信道，自动把 TXLock 设为 ON |
 | `tools/make_us_car_csv.py` | 生成 `us_car.csv` |
+| `tools/losehu_bl_info.py` | 离线解析 losehu 多系统引导的 512 KB 备份，列出 / 提取各个系统 |
 | `chirp/` | F4HWN v4.3 官方 CHIRP 驱动 |
 | `firmware/` | F4HWN v4.3 Bandscope 固件 |
-| `backups/` | 这台机器的备份（含出厂校准） |
+| `backups/` | 这台机器的备份（含出厂校准）；`backups/k5-2/` 是第二台 |
 
 ## 心得摘要
 
@@ -40,6 +41,24 @@
 | 写频线 | Prolific PL2303 → `COM60`，38400 |
 | 原厂固件 / 引导程序 | `3.00.22` / `3.00.02` |
 | 现在的固件 | **F4HWN v4.3 Bandscope** |
+
+## 第二台：UV-K5 改 4Mbit + losehu 多系统
+
+| 项目 | 值 |
+|---|---|
+| 型号 / SN | UV-K5（2023.10 批次） / `QK5202301017899` |
+| 改装 | EEPROM 换成 4 Mbit（512 KB），刷了 losehu 的多系统引导 [uv-k5-bootloader-custom](https://github.com/losehu/uv-k5-bootloader-custom)（`L_BL002`） |
+| 写频线 | 同一根 PL2303 → `COM61`（换了 USB 口，编号就变） |
+| 4 个系统 | 1 `LOSEHU132H` · 2 原厂 `3.00.22` · 3 `CEC_0.3V` · 4 `IJV MOD` |
+
+要点：
+
+- **开机先进选系统菜单时串口不工作**，进入某个系统后才能握手。
+- **读 512 KB 要用 LOSEHU 的扩展读命令 `0x052B`**（32 位地址）。标准 `0x051B` 只有 16 位地址，最多 64 KB：
+  `uvk_backup.py --port COM61 dump --ext --size 0x80000`，约 10 分钟，读两遍比对。
+- 存储布局：0x00000–0x3FFFF 是四个系统**共用**的信道 / 设置 / 校准 / 字库；0x40000 是系统目录（数量、每项 32 字节：名字 + 起止地址）；0x41000 是第二级引导；0x44000 往后存四个固件，**已经满了**（只剩不到 1 KB）。
+- **别在这台上刷 F4HWN**：引导程序的启动模式标记在 0x1FF0，正好是 F4HWN 存自己设置的地方，会互相覆盖。也别用会整段写回 0x1E00–0x2000 的「恢复校准」工具。
+- 整片 512 KB 备份和提取出的固件里有原厂 / 第三方闭源固件，**只留在本机，不进仓库**（见 `.gitignore`）。仓库里只有前 8 KB 的分区文件和 `manifest.json`（含整片的 SHA-256）。
 
 ## 环境
 
@@ -91,3 +110,4 @@ CHIRP 官方下载站有 Cloudflare 验证，`requirements.txt` 改从 CHIRP 的
 - **2026-12-16 备份**：原厂 3.00.22，读两遍一致 → `backups/20261216-013434/`。
 - **2026-12-16 刷机**：F4HWN v4.3 Bandscope（SHA-256 `1246DEF1…C14C`）。刷完只有 0x1FF0–0x1FF1 两个空闲字节被 F4HWN 用掉，出厂校准没动 → `backups/20261216-015110/`。
 - **2026-12-16 写频**：39 个美国信道，TXLock 全部设为 ON。写入前的镜像在 `backups/20261216-020156-chirp/chirp_before.img`。读回结果与预期逐字节一致，校准没动 → `backups/20261216-020211/`。
+- **2026-12-16 第二台备份**：UV-K5 4Mbit，跑 LOSEHU132H，扩展读 512 KB 两遍一致 → `backups/k5-2/20261216-160901/`。

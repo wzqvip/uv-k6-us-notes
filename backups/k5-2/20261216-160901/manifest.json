@@ -1,0 +1,14 @@
+{
+  "firmware": "LOSEHU132H",
+  "port": "COM61",
+  "time": "2026-12-16T16:19:00",
+  "size": 524288,
+  "read_command": "0x052B",
+  "two_reads_identical": true,
+  "sha256": {
+    "eeprom_full_0000_80000.bin": "a49aa599e258e4db7d816f04b3b3a3bf03466a51bbbe1e2a82fb80fd5a825eae",
+    "channels_0000_0C80.bin": "1a3c801ef9123c4bd2ff24ac5945c7dae4ebec923e757be374d0b2158b79648c",
+    "settings_0C80_1E00.bin": "d8324b0050a013ba9aa159748bb66502d3db6a2a89fd02685e08dde4875c3c60",
+    "calibration_1E00_2000.bin": "0da7918283961e6ae20d05c0b16f04ae2ae077a3cc7092b5f194c9ad2425da3c"
+  }
+}

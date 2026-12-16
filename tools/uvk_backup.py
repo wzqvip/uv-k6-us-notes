@@ -2,13 +2,15 @@
 """
 Read-only backup tool for Quansheng UV-K5 / UV-K6 family radios (K-plug serial cable).
 
-It ONLY sends "hello" (0x0514) and "read EEPROM" (0x051B) commands.
+It ONLY sends "hello" (0x0514) and "read EEPROM" (0x051B, or LOSEHU's 32-bit
+extended read 0x052B with --ext) commands.
 It never writes to the radio.
 
 Usage:
   python tools/uvk_backup.py --port COM60 hello
   python tools/uvk_backup.py --port COM60 dump [--size 0x2000] [--out backups]
   python tools/uvk_backup.py --port COM60 probe        # find how much memory answers
+  python tools/uvk_backup.py --port COM61 dump --ext --size 0x80000   # LOSEHU, 4Mbit EEPROM
 
 Protocol (as used by the stock / egzumer / F4HWN firmware and CHIRP's uvk5 driver):
   frame  = AB CD | len(u16 LE) | obfuscated(payload + crc16) | DC BA
@@ -33,6 +35,9 @@ CMD_HELLO = 0x0514
 CMD_HELLO_REPLY = 0x0515
 CMD_READ = 0x051B
 CMD_READ_REPLY = 0x051C
+# LOSEHU "H" builds (ENABLE_CHINESE_FULL==4): same layout as 0x051B plus 2 trailing bytes;
+# address = (Offset << 16) | (ADD[1] << 8) | ADD[0]  (losehu/uv-k5-firmware-custom app/uart.c)
+CMD_READ_EXT = 0x052B
 
 BLOCK = 0x80
 
@@ -105,25 +110,31 @@ class Radio:
                 return body[:16].split(b"\x00")[0].decode("ascii", "replace")
         raise IOError("unexpected reply to hello")
 
-    def read(self, offset: int, size: int) -> bytes:
-        self.send(CMD_READ, struct.pack("<HBBI", offset, size, 0, self.ts))
+    def read(self, offset: int, size: int, ext: bool = False) -> bytes:
+        if ext:
+            self.send(CMD_READ_EXT, struct.pack("<HBBIBB", offset >> 16, size, 0, self.ts,
+                                                offset & 0xFF, (offset >> 8) & 0xFF))
+            echo = offset >> 16
+        else:
+            self.send(CMD_READ, struct.pack("<HBBI", offset, size, 0, self.ts))
+            echo = offset
         for _ in range(5):
             cmd, body = self.recv()
             if cmd == CMD_READ_REPLY:
                 r_off, r_size = struct.unpack("<HB", body[:3])
                 data = body[4: 4 + r_size]
-                if r_off != offset or len(data) != size:
+                if r_off != echo or len(data) != size:
                     raise IOError(f"read mismatch at 0x{offset:04X}: got off=0x{r_off:04X} len={len(data)}")
                 return data
         raise IOError("unexpected reply to read")
 
-    def read_range(self, start: int, end: int, progress=True) -> bytes:
+    def read_range(self, start: int, end: int, progress=True, ext: bool = False) -> bytes:
         out = bytearray()
         for off in range(start, end, BLOCK):
             size = min(BLOCK, end - off)
             for attempt in range(3):
                 try:
-                    out += self.read(off, size)
+                    out += self.read(off, size, ext)
                     break
                 except (IOError, TimeoutError):
                     if attempt == 2:
@@ -183,11 +194,11 @@ def cmd_dump(r: Radio, a):
     outdir = os.path.join(a.out, stamp)
     os.makedirs(outdir, exist_ok=True)
 
-    print(f"Reading 0x0000-0x{size:04X} ...")
-    image = r.read_range(0, size)
+    print(f"Reading 0x0000-0x{size:04X}{' (extended 0x052B)' if a.ext else ''} ...")
+    image = r.read_range(0, size, ext=a.ext)
     # second pass to make sure reads are stable
     print("Verifying (second read) ...")
-    image2 = r.read_range(0, size)
+    image2 = r.read_range(0, size, ext=a.ext)
     if image != image2:
         diff = [i for i in range(size) if image[i] != image2[i]]
         print(f"WARNING: {len(diff)} bytes differ between two reads (first at 0x{diff[0]:04X})")
@@ -207,6 +218,7 @@ def cmd_dump(r: Radio, a):
         "port": a.port,
         "time": dt.datetime.now().isoformat(timespec="seconds"),
         "size": size,
+        "read_command": "0x052B" if a.ext else "0x051B",
         "two_reads_identical": image == image2,
         "sha256": files,
     }
@@ -227,6 +239,7 @@ def main():
     d = sub.add_parser("dump")
     d.add_argument("--size", default="0x2000")
     d.add_argument("--out", default="backups")
+    d.add_argument("--ext", action="store_true", help="use LOSEHU 32-bit read 0x052B (EEPROM > 64 KiB)")
     a = ap.parse_args()
     r = Radio(a.port, a.baud)
     try:

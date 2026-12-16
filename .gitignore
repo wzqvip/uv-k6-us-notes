@@ -1,2 +1,7 @@
 .venv/
 __pycache__/
+
+# 第二台（UV-K5 4Mbit + losehu 多系统）：整片 512 KB 备份和提取出的固件里含
+# 原厂 / 第三方闭源固件，不公开，只留在本机
+backups/k5-2/*/eeprom_full_*.bin
+backups/k5-2/*/firmwares/
