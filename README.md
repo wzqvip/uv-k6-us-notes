@@ -95,3 +95,11 @@ python -m venv .venv
 所有信道 Duplex=off（禁止发射）：这台机器没有 FRS/GMRS/MURS/CB 的 FCC 认证，业余频段需要执照。
 有业余执照的话，在 CHIRP 里把 38–39 的 Duplex 改成空即可发射。
 重新生成：`.\.venv\Scripts\python tools\make_us_car_csv.py channels\us_car.csv`
+
+## 刷机记录
+
+- 2026-12-16：刷入 **F4HWN v4.3 Bandscope**（`firmware/f4hwn.bandscope.packed.v4.3.bin`，SHA-256 `1246DEF1…C14C`）。
+  - 内置浏览器打不开 WebSerial 选口窗口，改用 `tools/uvk_flash.py`。它是 armel.github.io/uvtools 刷机代码的逐行 Python 移植，解出的固件和网页逐字节一致。
+  - 刷后握手：`F4HWN v4.3`。
+  - 刷后备份 `backups/20261216-015110/`：信道区不变；整片只有 0x1FF0–0x1FF1 两个字节变了（原来是 FF，空闲区，F4HWN 拿来存它自己的设置），出厂校准 0x1E00–0x1F8F 完全没动。
+- 刷回原厂：用同一个脚本刷原厂 K6 3.00.22 的 packed 文件（`--flash` 之前先不加参数跑一遍做检查）。
