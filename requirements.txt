@@ -1,1 +1,2 @@
 pyserial>=3.5
+chirp @ https://github.com/kk7ds/chirp/archive/refs/heads/master.zip

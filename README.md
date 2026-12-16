@@ -1,110 +1,93 @@
-# UV-K6 (2025.11 硬件) 校准 / 配置备份
+# uv-k6-us-notes
 
-泉盛 UV-K6 的**只读**备份工具和备份数据。脚本只发送“握手”(0x0514)和“读 EEPROM”(0x051B)两条命令，**从不写入电台**。
+泉盛 **UV-K6**（2025 年新批次）在**美国车载**使用的个人折腾心得：备份校准 → 刷 F4HWN → 写美国信道表。
+附带几个小脚本，全部走 K 头写频线，Windows 下实测可用。
 
-## 本机实测信息（2026-12-16）
+> 个人笔记，不保证适用于所有批次。刷机、写频前先备份；发射前确认自己有相应执照。
+
+## 目录
+
+| 路径 | 内容 |
+|---|---|
+| [MANUAL.md](MANUAL.md) | **中文快速上手手册**：按键、扫描、频谱图、发射安全、车上推荐设置 |
+| `channels/us_car.csv` | 美国车载信道表（NOAA / CB / MURS / FRS-GMRS / 业余呼叫），CHIRP 通用 CSV |
+| `tools/uvk_backup.py` | 只读：握手、探测、读引导程序版本、整片 EEPROM 备份 |
+| `tools/uvk_flash.py` | 刷固件（F4HWN 网页刷机代码的 Python 移植，默认只检查） |
+| `tools/chirp_program.py` | 用 CHIRP 核心库 + F4HWN 驱动写信道，自动把 TXLock 设为 ON |
+| `tools/make_us_car_csv.py` | 生成 `us_car.csv` |
+| `chirp/` | F4HWN v4.3 官方 CHIRP 驱动 |
+| `firmware/` | F4HWN v4.3 Bandscope 固件 |
+| `backups/` | 这台机器的备份（含出厂校准） |
+
+## 心得摘要
+
+1. **先备份校准。** 校准区 0x1E00–0x1FFF 是每台机器出厂单独调的，丢了没法从别的机器补。读 8 KiB EEPROM 就够了（更高地址是镜像）。
+2. **我这台是 V1 架构**（DP32G030）。原厂固件 `3.00.22`，引导程序 `3.00.02`。网上说的 "2025 新版换 PY32 主控" 至少不适用于这台；判断方法是进刷机模式，看引导程序发出的信息（`uvk_backup.py bootinfo`）。
+3. **固件选 F4HWN Bandscope 版**：有频谱图，没有 FM 收音机和 VOX，车上正合适。F4HWN 的固件版本号以 `*` 开头，引导程序 3.00.02 能直接通过版本检查。
+4. **网页刷机需要 Chrome / Edge 的 WebSerial**。用不了就用 `tools/uvk_flash.py`，它和网页刷机工具解出的固件逐字节一致。
+5. **固件和信道是分开写的**：固件在 MCU Flash（刷机模式写），信道和设置在 EEPROM（正常开机用 CHIRP 写）。刷固件不会动信道和校准。
+6. **TXLock 是大坑**：F4HWN 只有在信道 TXLock=ON 时才让 F Lock 发射频段锁生效。CHIRP 驱动默认写 OFF，等于这个信道绕过频段锁。用 `chirp_program.py` 写可以自动处理。
+7. **美国用法**：这台机器没有 CB / FRS / GMRS / MURS 的 FCC 认证，这些频段只收不发。F Lock 没执照选 `DISABLE ALL`，有执照选 `FCC HAM`。CB 27 MHz 能收，但灵敏度一般。高速巡警多为 P25 数字，收不了。
+8. **不要用泉盛原厂 CPS 写频**，它会覆盖 F4HWN 的设置。
+
+## 这台机器
 
 | 项目 | 值 |
 |---|---|
-| 型号 | UV-K6（2025.11 硬件） |
+| 型号 | UV-K6（2025.11 批次） |
 | SN | `QK6025081109294` |
-| IC ID | 30518-UVK5 |
-| FCC ID | XBPUV-K5 |
-| 写频线 | Prolific PL2303 (USB VID 067B / PID 2303) → `COM60` |
-| 波特率 | 38400 |
-| 电台固件 | `3.00.22`（原厂） |
-| 引导程序 (bootloader) | `3.00.02`（`tools/uvk_backup.py bootinfo` 只听不发读出） |
-| 可读地址空间 | 8 KiB（0x0000–0x1FFF），更高地址是镜像：0x2000 = 0x0000，0xFF80 = 0x1F80 |
-| 两次读取一致 | 是 |
+| IC ID / FCC ID | 30518-UVK5 / XBPUV-K5 |
+| 写频线 | Prolific PL2303 → `COM60`，38400 |
+| 原厂固件 / 引导程序 | `3.00.22` / `3.00.02` |
+| 现在的固件 | **F4HWN v4.3 Bandscope** |
 
-所以这台新硬件通过串口对外暴露的仍是经典的 8 KiB 布局，**不是** 64 KiB。
-
-## 备份文件结构
-
-`backups/<时间戳>/` 下：
-
-| 文件 | 地址 | 内容 |
-|---|---|---|
-| `eeprom_full_0000_2000.bin` | 0x0000–0x1FFF | **完整镜像**（恢复时用这个） |
-| `channels_0000_0C80.bin` | 0x0000–0x0C7F | 200 个信道（每个 16 字节） |
-| `settings_0C80_1E00.bin` | 0x0C80–0x1DFF | VFO、信道属性、信道名、菜单设置 |
-| `calibration_1E00_2000.bin` | 0x1E00–0x1FFF | **校准数据**：静噪/RSSI 门限、发射功率表、电池 ADC 点等 |
-| `manifest.json` | — | 固件版本、时间、SHA-256 |
-| `device_info.json` | — | 机身铭牌：型号、SN、IC ID、FCC ID |
-
-校准区（0x1E00）是每台机器出厂单独调出来的，丢了无法从别的机器拷贝，**请另存到网盘等异地位置**。
-
-## 使用方法
+## 环境
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
-
-# 握手，看固件版本
-.\.venv\Scripts\python tools\uvk_backup.py --port COM60 hello
-
-# 探测地址空间
-.\.venv\Scripts\python tools\uvk_backup.py --port COM60 probe
-
-# 读引导程序版本：先按住 PTT 开机进刷机模式（只监听，不发送）
-.\.venv\Scripts\python tools\uvk_backup.py --port COM60 bootinfo
-
-# 完整备份（读两遍并比对）
-.\.venv\Scripts\python tools\uvk_backup.py --port COM60 dump
 ```
 
-连接要点：手台关机 → K 头插到底 → 正常开机（不用按 PTT）→ 运行脚本。
-报 `no reply from radio` 基本都是 K 头没插紧或 COM 口选错。
+CHIRP 官方下载站有 Cloudflare 验证，`requirements.txt` 改从 CHIRP 的 GitHub 源码安装核心库，不需要图形界面。
 
-## 注意
+## 常用命令
 
-- 这个仓库只做备份，不提供写入。以后要恢复校准，用 CHIRP / UVTools2 / k5prog 之类工具的“写校准”功能，并且**只写 0x1E00–0x1FFF 这一段**，不要用别的机器的文件。
-- 刷第三方固件（egzumer、F4HWN 等）之前先确认它支持这台 2025.11 新硬件，再刷；刷之前跑一次 `dump`。
+连接要点：电台关机 → K 头插到底 → 开机。报 `no reply from radio` 基本都是 K 头没插紧或 COM 口选错。
 
-## 固件选择（已定）
+```powershell
+# 握手 / 完整备份（读两遍比对）
+.\.venv\Scripts\python tools\uvk_backup.py --port COM60 hello
+.\.venv\Scripts\python tools\uvk_backup.py --port COM60 dump
 
-- 固件：**F4HWN v4.3 Bandscope 版**（保留频谱图，不要 FM 收音机 / VOX）
-- 刷机页（Chrome/Edge，进刷机模式后点 Flash firmware 选 COM60）：
-  `https://armel.github.io/uvtools/?firmwareURL=https://github.com/armel/uv-k5-firmware-custom/raw/main/archive/f4hwn.bandscope.packed.v4.3.bin`
-- 固件内嵌版本 `*F4HWN v4.3`，`*` 开头可通过引导程序 3.00.02 的版本检查。
+# 读引导程序版本（先按住 PTT 开机进刷机模式；只听不发）
+.\.venv\Scripts\python tools\uvk_backup.py --port COM60 bootinfo
 
-## 写频（信道）和固件是分开的
+# 刷固件（刷机模式；不加 --flash 只检查）
+.\.venv\Scripts\python tools\uvk_flash.py --port COM60 firmware\f4hwn.bandscope.packed.v4.3.bin
+.\.venv\Scripts\python tools\uvk_flash.py --port COM60 firmware\f4hwn.bandscope.packed.v4.3.bin --flash
 
-| | 存在哪 | 用什么写 |
+# 写信道（正常开机；不加 --write 只预演）
+.\.venv\Scripts\python tools\chirp_program.py --port COM60 channels\us_car.csv
+.\.venv\Scripts\python tools\chirp_program.py --port COM60 channels\us_car.csv --write
+```
+
+## 信道表 `channels/us_car.csv`
+
+| 位置 | 内容 | 扫描列表 |
 |---|---|---|
-| 固件 | MCU 内部 Flash | 刷机模式（按住 PTT 开机）+ 网页刷机 |
-| 信道 / 设置 | EEPROM 0x0000–0x1DFF | 正常开机 + CHIRP |
-| 校准 | EEPROM 0x1E00–0x1FFF | 一般不动 |
+| 1–7 | NOAA 天气 WX1–7 | 2 |
+| 8–10 | CB19 卡车 / CB9 紧急 / CB17（AM） | 1 |
+| 11–15 | MURS 1–5 | 1 |
+| 16–37 | FRS / GMRS 1–22 | 1 |
+| 38–39 | 业余 146.52 / 446.00 呼叫频率 | 1 |
 
-刷完固件后用 CHIRP 写频：
-1. 从 F4HWN v4.3 release 下载 `uvk5_egzumer_f4hwn_ver_4_3_0.py`（CHIRP 驱动）。
-2. CHIRP：Help → 勾选 Developer mode → 重启 → File → Load Module 选这个 .py。
-3. Radio → Download From Radio（先下载一次，存成 .img 备份）。
-4. File → Import 选 `channels/us_car.csv`，导入到信道里，再 Upload To Radio。
+## 备份文件
 
-### `channels/us_car.csv`（美国车载，39 个信道，全部只收不发）
+`backups/<时间戳>/`：`eeprom_full_0000_2000.bin`（完整镜像）、`channels_*`、`settings_*`、`calibration_1E00_2000.bin`、`manifest.json`（SHA-256）。
+最初的原厂状态备份在 `backups/20261216-013434/`，`device_info.json` 里有铭牌信息。
 
-| 位置 | 内容 |
-|---|---|
-| 1–7 | NOAA 天气 WX1–WX7 |
-| 8–10 | CB 19（高速/卡车）、CB 9（紧急）、CB 17，AM |
-| 11–15 | MURS 1–5 |
-| 16–37 | FRS/GMRS 1–22 |
-| 38–39 | 业余 2m 146.52 / 70cm 446.00 呼叫频率 |
+## 折腾记录
 
-所有信道 Duplex=off（禁止发射）：这台机器没有 FRS/GMRS/MURS/CB 的 FCC 认证，业余频段需要执照。
-有业余执照的话，在 CHIRP 里把 38–39 的 Duplex 改成空即可发射。
-重新生成：`.\.venv\Scripts\python tools\make_us_car_csv.py channels\us_car.csv`
-
-## 刷机记录
-
-- 2026-12-16：刷入 **F4HWN v4.3 Bandscope**（`firmware/f4hwn.bandscope.packed.v4.3.bin`，SHA-256 `1246DEF1…C14C`）。
-  - 内置浏览器打不开 WebSerial 选口窗口，改用 `tools/uvk_flash.py`。它是 armel.github.io/uvtools 刷机代码的逐行 Python 移植，解出的固件和网页逐字节一致。
-  - 刷后握手：`F4HWN v4.3`。
-  - 刷后备份 `backups/20261216-015110/`：信道区不变；整片只有 0x1FF0–0x1FF1 两个字节变了（原来是 FF，空闲区，F4HWN 拿来存它自己的设置），出厂校准 0x1E00–0x1F8F 完全没动。
-- 刷回原厂：用同一个脚本刷原厂 K6 3.00.22 的 packed 文件（`--flash` 之前先不加参数跑一遍做检查）。
-- 2026-12-16：用 `tools/chirp_program.py`（CHIRP 核心库 + F4HWN v4.3 官方 CHIRP 驱动）写入 `channels/us_car.csv` 的 39 个信道。
-  - 写前镜像 `backups/20261216-020156-chirp/chirp_before.img`，可用 CHIRP 打开后上传恢复。
-  - 每个信道强制 **TXLock=ON**：F4HWN 只在 TXLock=ON 时才让 F Lock 发射频段锁对该信道生效，CHIRP 驱动默认是 OFF。
-  - 扫描列表：NOAA 在列表 2，其余在列表 1。
-  - 读回 `backups/20261216-020211/`：0x0000–0x1CFF 与预期镜像逐字节一致；出厂校准 0x1E00–0x1FEF 与最初备份一致。
+- **2026-12-16 备份**：原厂 3.00.22，读两遍一致 → `backups/20261216-013434/`。
+- **2026-12-16 刷机**：F4HWN v4.3 Bandscope（SHA-256 `1246DEF1…C14C`）。刷完只有 0x1FF0–0x1FF1 两个空闲字节被 F4HWN 用掉，出厂校准没动 → `backups/20261216-015110/`。
+- **2026-12-16 写频**：39 个美国信道，TXLock 全部设为 ON。写入前的镜像在 `backups/20261216-020156-chirp/chirp_before.img`。读回结果与预期逐字节一致，校准没动 → `backups/20261216-020211/`。
