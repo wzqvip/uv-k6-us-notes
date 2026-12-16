@@ -103,3 +103,8 @@ python -m venv .venv
   - 刷后握手：`F4HWN v4.3`。
   - 刷后备份 `backups/20261216-015110/`：信道区不变；整片只有 0x1FF0–0x1FF1 两个字节变了（原来是 FF，空闲区，F4HWN 拿来存它自己的设置），出厂校准 0x1E00–0x1F8F 完全没动。
 - 刷回原厂：用同一个脚本刷原厂 K6 3.00.22 的 packed 文件（`--flash` 之前先不加参数跑一遍做检查）。
+- 2026-12-16：用 `tools/chirp_program.py`（CHIRP 核心库 + F4HWN v4.3 官方 CHIRP 驱动）写入 `channels/us_car.csv` 的 39 个信道。
+  - 写前镜像 `backups/20261216-020156-chirp/chirp_before.img`，可用 CHIRP 打开后上传恢复。
+  - 每个信道强制 **TXLock=ON**：F4HWN 只在 TXLock=ON 时才让 F Lock 发射频段锁对该信道生效，CHIRP 驱动默认是 OFF。
+  - 扫描列表：NOAA 在列表 2，其余在列表 1。
+  - 读回 `backups/20261216-020211/`：0x0000–0x1CFF 与预期镜像逐字节一致；出厂校准 0x1E00–0x1FEF 与最初备份一致。

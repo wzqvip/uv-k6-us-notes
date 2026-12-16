@@ -1,0 +1,13 @@
+{
+  "firmware": "F4HWN v4.3",
+  "port": "COM60",
+  "time": "2026-12-16T02:02:23",
+  "size": 8192,
+  "two_reads_identical": true,
+  "sha256": {
+    "eeprom_full_0000_2000.bin": "0d691a8855e650f328b6fe922de9fb13708cc71e6d535574c97babd43e369a57",
+    "channels_0000_0C80.bin": "15e674c0900ed5b457dc297b171f780ac0f8f4deeee93f82a3e14e6502bef93e",
+    "settings_0C80_1E00.bin": "3f4e5627f7f5f9c1e2de26ba98b2679a35575985207879c3a8010cc3426c93ee",
+    "calibration_1E00_2000.bin": "a61bb53d87ce9462daa531b1c45073a31b3f43afec8e5d0945271b2cd0b7cf61"
+  }
+}
