@@ -11,6 +11,7 @@
 |---|---|
 | [MANUAL.md](MANUAL.md) | **中文快速上手手册**：按键、扫描、频谱图、发射安全、车上推荐设置 |
 | `channels/us_car.csv` | 美国车载信道表（NOAA / CB / MURS / FRS-GMRS / 业余呼叫），CHIRP 通用 CSV |
+| `channels/cmh_air.csv` | 哥伦布（CMH / LCK / OSU / TZR）航空信道，AM，只收（`tools/make_cmh_air_csv.py` 生成） |
 | `tools/uvk_backup.py` | 只读：握手、探测、读引导程序版本、整片 EEPROM 备份 |
 | `tools/uvk_flash.py` | 刷固件（F4HWN 网页刷机代码的 Python 移植，默认只检查） |
 | `tools/chirp_program.py` | 用 CHIRP 核心库 + F4HWN 驱动写信道，自动把 TXLock 设为 ON |
@@ -57,7 +58,8 @@
 - **读 512 KB 要用 LOSEHU 的扩展读命令 `0x052B`**（32 位地址）。标准 `0x051B` 只有 16 位地址，最多 64 KB：
   `uvk_backup.py --port COM61 dump --ext --size 0x80000`，约 10 分钟，读两遍比对。
 - 存储布局：0x00000–0x3FFFF 是四个系统**共用**的信道 / 设置 / 校准 / 字库；0x40000 是系统目录（数量、每项 32 字节：名字 + 起止地址）；0x41000 是第二级引导；0x44000 往后存四个固件，**已经满了**（只剩不到 1 KB）。
-- **别在这台上刷 F4HWN**：引导程序的启动模式标记在 0x1FF0，正好是 F4HWN 存自己设置的地方，会互相覆盖。也别用会整段写回 0x1E00–0x2000 的「恢复校准」工具。
+- **0x1FF0 是公用字节**：引导程序把它当启动模式标记，而 egzumer 系固件（LOSEHU、F4HWN）每次开机都把编译选项写到 0x1FF0–0x1FF1（这台现在是 LOSEHU 写的 `01 13`）。现有系统和引导共存正常，F4HWN 也只是读改写这 8 字节，风险和 LOSEHU 相当。但**别用会整段写回 0x1E00–0x2000 的「恢复校准」工具**。
+- 换系统用 losehu 的网页工具 k5web（k5.vicicode.com，需要 Chrome / Edge）。存储已满，换任何一个都要重排四个位置。
 - 整片 512 KB 备份和提取出的固件里有原厂 / 第三方闭源固件，**只留在本机，不进仓库**（见 `.gitignore`）。仓库里只有前 8 KB 的分区文件和 `manifest.json`（含整片的 SHA-256）。
 
 ## 环境
